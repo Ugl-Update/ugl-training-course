@@ -656,7 +656,8 @@ window.UGLRoad = (function () {
         }
       }).catch(function () { btn.disabled = false; ans.innerHTML = '<div class="ask__ans ask__ans--no"><p>The helper could not be reached. The passages below are the course\'s answer.</p></div>'; });
     });
-    var a = anchor(); if (a && a.indexOf('q=') === 0) { input.value = decodeURIComponent(a.slice(2)); }
+    // anchor() has already decoded the link: decoding it again broke a question with a % in it.
+    var a = ''; try { a = anchor(); } catch (e) {} if (a.indexOf('q=') === 0) { input.value = a.slice(2); }
     render();
   }
 

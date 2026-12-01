@@ -35,16 +35,17 @@ def page_parts(path):
 
 
 def unpack_media(out):
-    """Pictures from the road pages' media packs as files, so the preview page stays small (decks are not previewed)."""
+    """Pictures from the pages' media packs as files, so the preview page stays small (decks are not previewed).
+    -> {key: file name}: the road's photos are WebP, the email course's screenshots JPEG."""
     from pack import unpack
     d = out / "photos"; d.mkdir(parents=True, exist_ok=True)
-    n = 0
-    for p in sorted((DATA / "upload-to-supabase" / "media").glob("road-*.pack")):
+    names, media = {}, DATA / "upload-to-supabase" / "media"
+    for p in sorted([*media.glob("road-*.pack"), *media.glob("email-course.pack")]):
         for k, (data, mime) in unpack(p.read_bytes()).items():
-            f = d / f"{k}.{mime.split('/')[1]}"
-            if not f.exists():
-                f.write_bytes(data); n += 1
-    return n
+            names[k] = f"{k}.{mime.split('/')[1]}"
+            if not (d / names[k]).exists():
+                (d / names[k]).write_bytes(data)
+    return names
 
 
 def render_pdfs(out):
@@ -85,10 +86,10 @@ def main():
 
     doc = PREVIEW.replace("/*CSS*/", css).replace("/*CATALOG*/", catalog).replace("/*THEME*/", theme).replace("/*PORTAL*/", portal) \
         .replace("/*LOGO*/", "data:image/png;base64," + base64.b64encode((ROOT / "assets" / "unified-logo-icon.png").read_bytes()).decode()) \
-        .replace("/*MOUNTS*/", mounts_js).replace("/*PDFS*/", json.dumps(pdf_pages)).replace("/*WITHHELD*/", json.dumps(WITHHELD)) \
+        .replace("/*MOUNTS*/", mounts_js).replace("/*PDFS*/", json.dumps(pdf_pages)).replace("/*PHOTOS*/", json.dumps(photos)).replace("/*WITHHELD*/", json.dumps(WITHHELD)) \
         .replace("/*ASK*/", ask).replace("/*ASSIST*/", assist)
     (out / "index.html").write_text(doc, encoding="utf-8")
-    print("preview:", out / "index.html", f"{len(doc)//1024} KB;", "pdf pages:", pdf_pages, "; photos:", photos,
+    print("preview:", out / "index.html", f"{len(doc)//1024} KB;", "pdf pages:", pdf_pages, "; photos:", len(photos),
           "; helper:", "on" if assist else "missing (ugl-assist.js)", "; ask index:", f"{len(ask)//1024} KB" if ask else "missing")
 
 
@@ -191,7 +192,7 @@ window.UGL_CONFIG = { userDomain: 'ugldispatch.com' };
 <script>
 /*MOUNTS*/
 (function () {
-  var cat = window.UGL_CATALOG, PAGES = window.UGL_PREVIEW_PAGES, PDFS = /*PDFS*/, WITHHELD = /*WITHHELD*/;
+  var cat = window.UGL_CATALOG, PAGES = window.UGL_PREVIEW_PAGES, PDFS = /*PDFS*/, WITHHELD = /*WITHHELD*/, PHOTOS = /*PHOTOS*/;
   var SECTION = { course: 'Course', tools: 'Tools', simulator: 'Simulator' };
   var portal = document.getElementById('portal'), lesson = document.getElementById('lesson'), body = document.getElementById('lesson-body');
   var lastTab = 'home';
@@ -219,7 +220,7 @@ window.UGL_CONFIG = { userDomain: 'ugldispatch.com' };
       // Pictures: the live site streams them from the page's media pack; here they are files next to this page.
       body.querySelectorAll('img').forEach(function (img) {
         var m = /#k=([\w-]+)$/.exec(img.getAttribute('src') || '');
-        if (m) img.src = 'photos/' + m[1] + '.webp';
+        if (m && PHOTOS[m[1]]) img.src = 'photos/' + PHOTOS[m[1]];
       });
       PAGES[key].run();
     } else if (PDFS[id]) {

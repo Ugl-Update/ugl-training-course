@@ -275,8 +275,11 @@
         '<p class="acc-msg' + (accessNote && accessNote.ok ? ' is-ok' : '') + '" role="alert">' + esc(accessNote ? accessNote.text : '') + '</p></div></form>';
     }
 
-    function render() {
-      var d = data, week = Date.now() - 7 * DAY, alerts = alertsOf(d), by = {};
+    // What the page needs from the loaded rows, worked out once per load. A click (Details, Access, Show all)
+    // draws the page again from this and does not read every row again.
+    var model = null;
+    function modelOf(d) {
+      var week = Date.now() - 7 * DAY, alerts = alertsOf(d), by = {};
       d.users.forEach(function (u) { by[u.id] = { u: u, mods: {}, marks: {}, last: null, secs7: 0, alerts7: 0 }; });
       d.marks.forEach(function (m) { var s = by[m.user_id]; if (s) s.marks[m.module] = m.done_at; });
       d.opens.forEach(function (o) {
@@ -323,7 +326,11 @@
         else if (!finished && (!s.last || now - new Date(s.last) > 7 * DAY)) s.why = 'No activity for ' + (s.last ? Math.floor((now - new Date(s.last)) / DAY) + ' days' : 'a week or more');
       });
       var nudges = Object.keys(by).filter(function (id) { return by[id].why; }).length;
+      return { alerts: alerts, by: by, opens7: opens7, secs7: secs7, alerts7: alerts7, trainees: trainees, nudges: nudges };
+    }
 
+    function render() {
+      var d = data, m = model || (model = modelOf(d)), alerts = m.alerts, by = m.by, opens7 = m.opens7, secs7 = m.secs7, alerts7 = m.alerts7, trainees = m.trainees, nudges = m.nudges;
       // The trainee table comes first: the people who need a nudge at the top, then everyone by last activity.
       var h = '<section class="adm-sec"><div class="adm-h"><h2>Trainees</h2><span>' + trainees + (trainees === 1 ? ' trainee' : ' trainees') + ' · ' + COURSE.length + ' course lessons' +
         (nudges ? ' · ' + nudges + (nudges === 1 ? ' needs' : ' need') + ' a nudge' : '') + '</span></div><div class="tbl-wrap"><table class="adm"><thead><tr>' +
@@ -423,7 +430,7 @@
     }
 
     function refresh() {
-      return load().then(function (d) { data = d; render(); }, function (e) {
+      return load().then(function (d) { data = d; model = null; render(); }, function (e) {
         out.innerHTML = '<div class="adm-empty">Could not load activity: ' + esc(e.message) + '</div>';
       });
     }

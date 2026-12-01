@@ -10,8 +10,10 @@ mirrors the Supabase 'course' bucket:
   files/*        PDFs shown as downloads
 Needs: python-docx and poppler's pdftotext.
 """
-import html, json, os, pathlib, re, shutil, subprocess, sys, zlib
+import base64, html, io, json, os, pathlib, re, shutil, subprocess, sys, zlib
 import docx
+from PIL import Image
+from pack import pack
 from road import Road, js_data
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -221,9 +223,10 @@ def page_axles(rows):
     script = f"""<script>
 (function(){{var D={data},k='st',asc=true,q=document.getElementById('q'),tb=document.querySelector('#t tbody'),none=document.getElementById('none');
 function fmt(n){{return n.toLocaleString('en-US')}}
+D.forEach(function(x){{x.hay=(x.st+' '+x.bridge).toLowerCase();x.row='<tr><td class="st">'+x.st+'</td><td class="num">'+fmt(x.single)+'</td><td class="num">'+fmt(x.tandem)+'</td><td>'+x.bridge+'</td></tr>'}});
 function draw(){{var t=q.value.trim().toLowerCase();
- var r=D.filter(function(x){{return !t||(x.st+' '+x.bridge).toLowerCase().indexOf(t)!==-1}}).sort(function(a,b){{var A=a[k],B=b[k];return (A<B?-1:A>B?1:0)*(asc?1:-1)}});
- tb.innerHTML=r.map(function(x){{return '<tr><td class="st">'+x.st+'</td><td class="num">'+fmt(x.single)+'</td><td class="num">'+fmt(x.tandem)+'</td><td>'+x.bridge+'</td></tr>'}}).join('');
+ var r=D.filter(function(x){{return !t||x.hay.indexOf(t)!==-1}}).sort(function(a,b){{var A=a[k],B=b[k];return (A<B?-1:A>B?1:0)*(asc?1:-1)}});
+ tb.innerHTML=r.map(function(x){{return x.row}}).join('');
  none.style.display=r.length?'none':'block'}}
 q.addEventListener('input',draw);
 document.querySelectorAll('th[data-k]').forEach(function(th){{th.addEventListener('click',function(){{var n=th.getAttribute('data-k');asc=(k===n)?!asc:true;k=n;draw()}})}});
@@ -534,7 +537,20 @@ window.addEventListener('scroll',spy,{passive:true});spy();})();
 # ------------------------------------------------------- carrier dispatch email course
 def render_email_course(path):
     """Restyle the print-oriented course HTML into a site page: one section per module,
-    images kept, and the knowledge check merged with its answer key."""
+    images kept, and the knowledge check merged with its answer key.
+    -> (page html, media pack): the pictures travel in media/email-course.pack, as on the road pages,
+    so the text shows first; module.html puts each picture in when the pack arrives."""
+    pictures = {}
+    def picture(src, alt):
+        """A blank of the picture's own size (so nothing moves when it arrives) whose "#k=<key>" names it in the pack."""
+        m = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)", src)
+        if not m: return f'<img src="{src}" alt="{alt}" loading="lazy">'
+        data = base64.b64decode(m.group(2)); key = f"ec{len(pictures) + 1}"
+        pictures[key] = (data, m.group(1))
+        w, h = Image.open(io.BytesIO(data)).size
+        blank = ("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22"
+                 f"%20width%3D%22{w}%22%20height%3D%22{h}%22%2F%3E")
+        return f'<img src="{blank}#k={key}" alt="{alt}" loading="lazy">'
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
     body = soup.body
@@ -609,7 +625,7 @@ def render_email_course(path):
                 out.append(f'<ol class="numlist">{"".join(items)}</ol>')
             elif "img-wrap" in cls:
                 img = el.find("img"); cap = el.select_one(".caption")
-                out.append(f'<figure class="shot"><img src="{img["src"]}" alt="{esc(cap.get_text(" ", strip=True)) if cap else ""}" loading="lazy">'
+                out.append('<figure class="shot">' + picture(img["src"], esc(cap.get_text(" ", strip=True)) if cap else "")
                            + (f"<figcaption>{inner(cap)}</figcaption>" if cap else "") + "</figure>")
             elif el.name == "table":
                 el["class"] = ["tbl", "tbl--doc"]
@@ -653,7 +669,7 @@ all.forEach(function(d){d.open=open});b.textContent=open?'Hide all answers':'Sho
     sub = sub[:1].upper() + sub[1:].lower()
     return shell(title, "Email course · " + sub, esc(desc), "".join(parts),
                  chips=[f"{sum(1 for s_ in sections if s_['id'].startswith('m'))} modules", f"{max(1, round(words / 220))} min read", "knowledge check"],
-                 script=script, toc=toc)
+                 script=script, toc=toc), pack(pictures)
 
 # ------------------------------------------------------- email quick answers (tool)
 LEVELS_QA = {"scam": "Red flag", "check": "Check first", "act": "Act now", "pass": "Pass it on", "how": "How to"}
@@ -688,14 +704,17 @@ var STOP='a an the i im is it its to of and or on in for my me we our us this th
 var ALIAS={rc:'rate confirmation',ratecon:'rc rate confirmation',rcs:'rc rate confirmation',rrc:'revised rc',packet:'setup carrier packet',onboarding:'setup',insurance:'coi',fake:'scam lookalike',phishing:'scam lookalike',fraud:'scam',hacked:'hacked compromised',bounced:'bounce undeliverable',bounceback:'bounce undeliverable',eta:'update eta',tracking:'update eta',cc:'cc chain',gov:'compliance government',drug:'drug test compliance',hazmat:'hazmat compliance',invoice:'invoice payment',pay:'payment invoice',unsure:'not sure',confused:'not sure',docusign:'signature esign'};
 function norm(s){return String(s).toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9@.]+/g,' ').replace(/\.(?=\s|$)/g,' ')}
 function words(s){return norm(s).split(/\s+/).filter(Boolean)}
-function toks(s){var out=[];words(s).forEach(function(t){if(STOP.indexOf(t)>=0)return;out.push(t);if(ALIAS[t])ALIAS[t].split(' ').forEach(function(a){if(out.indexOf(a)<0)out.push(a)})});return out}
+function toks(s){var out=[];words(s).forEach(function(t){if(STOP.indexOf(t)>=0)return;out.push(t);if(ALIAS.hasOwnProperty(t))ALIAS[t].split(' ').forEach(function(a){if(out.indexOf(a)<0)out.push(a)})});return out}
 function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;var p=[],i,j;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){var c=[i];for(j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
 var IDX=QA.items.map(function(it){return{it:it,f:[[words(it.q),3],[words(it.k),2.5],[words(it.do+' '+(it.a||'')),1.5],[words(it.steps.join(' ')),1]],qn:norm(it.q)}});
 function tokScore(t,f){var best=0;f.forEach(function(fw){var ws=fw[0],w=fw[1],m=0;for(var i=0;i<ws.length&&m<1;i++){var x=ws[i];
  if(x===t)m=1;else if(t.length>=3&&x.indexOf(t)===0)m=Math.max(m,.7);else if(t.length>=5&&x.length>=5&&lev(t,x)<=1)m=Math.max(m,.6);else if(t.length>=4&&x.indexOf(t)>0)m=Math.max(m,.4)}
  best+=m*w});return best}
+// A word's score against every situation never changes, so it is worked out once and kept: typing scores only the word being typed.
+var COL=Object.create(null),NCOL=0;
+function col(t){var c=COL[t];if(!c){if(NCOL>=400){COL=Object.create(null);NCOL=0}c=COL[t]=IDX.map(function(d){return tokScore(t,d.f)});NCOL++}return c}
 function search(q){var ts=toks(q),qn=norm(q).trim();if(!ts.length)return [];
- var sc=IDX.map(function(d){return ts.map(function(t){return tokScore(t,d.f)})});
+ var cols=ts.map(col),sc=IDX.map(function(d,i){return cols.map(function(c){return c[i]})});
  var idf=ts.map(function(t,k){var df=sc.filter(function(r){return r[k]>0}).length;return df?Math.log(1+IDX.length/df):0});
  return IDX.map(function(d,i){var s=0,hit=0;sc[i].forEach(function(v,k){s+=v*idf[k];if(v>0)hit++});
   s*=0.5+hit/ts.length;if(qn.length>=4&&d.qn.indexOf(qn)>=0)s+=10;return{it:d.it,s:s}})
@@ -820,7 +839,8 @@ def main():
     w("pages/fmcsa-summary.html", render_fmcsa(SRC / "fmcsa-summary.docx"))
     page = render_checklist(SRC / "responsibility-checklist.docx"); w("pages/responsibilities.html", page)
     extra += page_passages("responsibilities", "Responsibility Checklist", page)
-    w("pages/email-course.html", render_email_course(SRC / "carrier-dispatch-email-course.html"))
+    page, pictures = render_email_course(SRC / "carrier-dispatch-email-course.html")
+    w("pages/email-course.html", page); w("media/email-course.pack", pictures)
     w("pages/email-answers.html", page_email_answers(SRC / "email-answers.json", SRC / "carrier-dispatch-email-course.html"))
     w("pages/dot-levels.html", page_levels()); w("pages/accident-test.html", page_accident())
     page = page_fix_weight(); w("pages/fix-the-weight.html", page); extra += page_passages("fix-the-weight", "Fix the Weight", page)

@@ -67,7 +67,8 @@ def embed_photos(src, html):
             sys.exit(f"{src.name}: photo {p} is missing")
         add.append(f'"{k}": "data:image/jpeg;base64,{base64.b64encode(p.read_bytes()).decode()}", ')
     html = html[:m.end()] + "".join(add) + html[m.end():]
-    return html.replace(PHOTO_JS, "    if(RBIMG[k]) img.src=RBIMG[k];")
+    # A card keeps the picture it already shows: setting the same src again makes the browser load it again.
+    return html.replace(PHOTO_JS, "    var u=RBIMG[k];if(u&&img.getAttribute('src')!==u) img.src=u;")
 
 
 def mp3_small(data):
@@ -96,8 +97,10 @@ def image_small(kind, data):
 
 MAP_RE = re.compile(r"const (RB)?IMG = \{(.*?)\};", re.DOTALL)
 ENTRY_RE = re.compile(r'''["']?([\w-]+)["']?\s*:\s*["']data:image/(jpeg|png|webp);base64,(''' + B64 + r''')["']''')
-# A blank 16:9 picture; the key after "#" tells module.html which real picture goes here.
-PLACEHOLDER = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2216%22%20height%3D%229%22%2F%3E%23k%3D"
+# No picture yet: an empty data URL; the key after "#" tells module.html which real picture goes here.
+# (It replaced an SVG with the key written after its root element. That never drew either, the browser
+# showed it as a missing picture, but it cost a whole SVG document per picture: 82 of them in the guide.)
+PLACEHOLDER = "data:,#k="
 
 
 def split_pictures(src, html):
