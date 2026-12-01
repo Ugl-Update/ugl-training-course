@@ -195,6 +195,8 @@
           // page. Each is made when its key is first read (and kept); the rest follow one at a time.
           keys.forEach(function (k) {
             var h = head[k], url = '';
+            // A broken header fails here, as it always did (the caller shows the notice), not at some later read.
+            if (!h || !(h[0] >= 0) || !(h[1] >= 0)) throw new Error('bad pack');
             Object.defineProperty(into, k, {
               enumerable: true, configurable: true,
               get: function () { return url || (url = URL.createObjectURL(blob.slice(base + h[0], base + h[0] + h[1], h[2] || mime))); },
@@ -376,14 +378,21 @@
         var dpr = Math.min(window.devicePixelRatio || 1, 2), key = w + '@' + dpr;
         if (fig._w === key) return;
         fig._w = key;
+        // One drawing per page at a time: pdf.js refuses a second drawing on a canvas that is still in use, and
+        // the first would go on painting at the old scale. So a drawing still running is stopped first, and one
+        // that fails leaves the page marked as not drawn, so the next look at it tries again.
+        var job = fig._job = {};
+        if (fig._task) { fig._task.cancel(); fig._task = null; }
         pdf.getPage(n).then(function (page) {
+          if (fig._job !== job) return;
           var base = page.getViewport({ scale: 1 });
           var vp = page.getViewport({ scale: w / base.width * dpr });
           var canvas = fig.querySelector('canvas');
           canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
           fig.style.aspectRatio = base.width + ' / ' + base.height;
-          return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-        }).then(function () { fig.classList.add('is-ready'); }, function () {});
+          var task = fig._task = page.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+          return task.promise.then(function () { if (fig._job === job) { fig._task = null; fig.classList.add('is-ready'); } });
+        }).catch(function () { if (fig._job === job) { fig._task = null; fig._w = 0; } });
       }
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) { if (e.isIntersecting) render(e.target); });
@@ -404,6 +413,11 @@
       }
       window.addEventListener('scroll', where, { passive: true });
       window.addEventListener('resize', function () { figs.forEach(function (f) { io.unobserve(f); io.observe(f); }); });
+      // The browser can throw a canvas's contents away (its graphics process restarts): that page is drawn again.
+      pagesEl.addEventListener('contextrestored', function (e) {
+        var f = e.target.parentNode; if (figs.indexOf(f) < 0) return;
+        f._w = 0; io.unobserve(f); io.observe(f);
+      }, true);
 
       import('./vendor/pdfjs/pdf.min.mjs').then(function (pdfjs) {
         pdfjs.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.mjs';

@@ -117,6 +117,7 @@
   // passage's text in words (nx). A question looks its words up; it does not walk the words of every passage.
   // The built index is kept for the tab next to the passages (sessionStorage), so the next page reads it back
   // instead of going through every passage again. `sig` ties it to the copy of the passages it was built from.
+  // IXV goes up whenever words(), stem() or STOP change: a tab left open would otherwise keep the old words.
   var IX = 'ugl-ask-ix', IXV = 1;
   function keepIx(ix, sig) {
     var w = [], m = []; ix.inv.forEach(function (v, k) { w.push(k); m.push(v); });
