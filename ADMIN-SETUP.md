@@ -83,7 +83,7 @@ In the private repo, `sources/legacy/` holds the older "Policy and Charges" docu
 
 ## Admin page and security
 
-Admins (listed in `public.admins`) see an **ADMIN** button in the top bar. `admin.html` shows, for the last 30 days:
+Admins (listed in `public.admins`) see an **ADMIN** button in the top bar. `admin.html` shows, for the last 30 days (every time on the page is in US Central Time, whatever the admin's own computer is set to):
 - every trainee's lessons marked as read, last lesson opened and reading time, with a per-lesson list (marked or not, times opened, reading time) and activity trail;
 - alerts: failed sign-ins (which account was tried, how many times, from which device and address), lessons marked as read without ever being opened, refused requests (scripts, bots, robot-driven or headless browsers, AI browsers that name themselves, other websites, too many lessons too fast), copies of more than 500 characters that the page stopped (with what was selected), print / save attempts, and pages left open with no mouse, keyboard, touch or scrolling;
 - **Block / Unblock**: blocking uses Supabase's own ban. The sign-in server refuses the person from then on, so open pages sign them out within half a minute (every page checks every 30 seconds, and whenever the tab comes back into view) and show "Your access is paused". They cannot sign in again until you unblock them. The lesson gateway refuses them at once.

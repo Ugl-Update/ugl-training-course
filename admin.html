@@ -114,7 +114,7 @@
       <section class="page-hero">
         <div class="eyebrow"><i></i>Activity and security</div>
         <h1>Trainees</h1>
-        <p class="lead">Who needs a nudge comes first. Then what each trainee marked as read, what they actually opened and for how long, and anything that looked like copying, scraping or an AI tool. Last 30 days. Use <b>Access</b> on a person's row to limit what they can open.</p>
+        <p class="lead">Who needs a nudge comes first. Then what each trainee marked as read, what they actually opened and for how long, and anything that looked like copying, scraping or an AI tool. Last 30 days. Times are US Central Time. Use <b>Access</b> on a person's row to limit what they can open.</p>
         <div class="chips"><button type="button" class="btn btn--ghost" id="refresh">Refresh</button></div>
       </section>
       <div id="out"><p class="note">Loading…</p></div>
@@ -167,7 +167,12 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function uname(email) { email = email || ''; return email.slice(-dom.length) === dom ? email.slice(0, -dom.length) : email; }
     function title(id) { return ITEM[id] ? ITEM[id].title : (id || 'unknown page'); }
-    function when(t) { return new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    // Every time on this page is shown in US Central Time, whatever the admin's own clock is set to.
+    var TZ = 'America/Chicago';
+    function when(t) {
+      var o = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ };
+      try { return new Date(t).toLocaleString([], o); } catch (e) { delete o.timeZone; return new Date(t).toLocaleString([], o); }
+    }
     // Page reports come from the trainee's browser, so treat their numbers as untrusted.
     function num(v) { v = Number(v); return isFinite(v) && v > 0 ? v : 0; }
     function dur(s) { s = Math.round(s || 0); if (s < 60) return s + 's'; var m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
