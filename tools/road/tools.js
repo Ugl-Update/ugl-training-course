@@ -10,11 +10,11 @@ window.UGLRoad = (function () {
   var ALIAS = { ice: 'black ice weather', snow: 'weather', rain: 'weather', del: 'receiver delivered', pu: 'shipper pickup', g2g: 'good to go', 'good2go': 'good to go',
     appt: 'appointment', late: 'running late detention', lumper: 'fee', fee: 'lumper late', pod: 'delivered', bol: 'pickup', eta: 'transit', seal: 'special', slc: 'sealed inside',
     temp: 'temperature reefer', reefer: 'temperature', trailer: 'power only', usps: 'trailer', amin: 'trailer', drop: 'dropped trailer', efs: 'fee' };
-  function words(s) { return String(s).toLowerCase().replace(/[^a-z0-9#$ ]+/g, ' ').split(/\s+/).filter(Boolean); }
+  function words(s) { return String(s).toLowerCase().match(/[a-z0-9#$]+/g) || []; }
   function searchable(input, els, hay, noneEl, after) {
     var H = els.map(function (el) { return ' ' + words(hay(el)).join(' ') + ' '; });
     function run() {
-      var ts = words(input.value).map(function (t) { return [t].concat(ALIAS[t] ? ALIAS[t].split(' ') : []); }), shown = 0;
+      var ts = words(input.value).map(function (t) { return [t].concat(ALIAS.hasOwnProperty(t) ? ALIAS[t].split(' ') : []); }), shown = 0;
       els.forEach(function (el, i) {
         var ok = ts.every(function (alts) { return alts.some(function (a) { return H[i].indexOf(' ' + a) >= 0; }); });
         el.hidden = !ok; if (ok) shown++;
@@ -293,21 +293,50 @@ window.UGLRoad = (function () {
     // Index: tf per passage over cheap tokens, scored with a small BM25.
     var STOP = {}; 'a an the i is it to of and or on in for my me we our us this that from with be do does what how can should just did was are am has have about there their they them you your so if at by as not yes any get got want when which who where will would please'.split(' ').forEach(function (w) { STOP[w] = 1; });
     function stem(w) { return w.length > 4 ? w.replace(/(ings?|ies|ed|es|s)$/, '') : w; }
-    function toks(s) { return words(s).filter(function (w) { return !STOP[w] && w.length > 1; }).map(stem); }
-    var N = P.length, df = {}, TF = P.map(function (p) { var t = toks(p.t + ' ' + p.t + ' ' + p.x), f = {}; t.forEach(function (w) { f[w] = (f[w] || 0) + 1; }); Object.keys(f).forEach(function (w) { df[w] = (df[w] || 0) + 1; }); return { f: f, len: t.length }; });
-    var avg = TF.reduce(function (a, x) { return a + x.len; }, 0) / N;
+    function toks(s) {
+      var ws = words(s), out = [], i, w;
+      for (i = 0; i < ws.length; i++) { w = ws[i]; if (!STOP[w] && w.length > 1) out.push(stem(w)); }
+      return out;
+    }
+    // The index is built the first time it is needed: on the first search, or in a quiet moment after the
+    // page has shown, never while the page is being drawn. For every word it keeps the passages the word is
+    // in and how often (inv.get(word) = [passage, count, passage, ...]; a word in the title counts twice),
+    // and for every passage the length part of its score (K).
+    var N = P.length, IX = null;
+    function build() {
+      var inv = new Map(), len = new Array(N), K = new Array(N), sum = 0, i, t, x, avg;
+      function put(ws, pi, by) {
+        for (var j = 0, m, k; j < ws.length; j++) {
+          m = inv.get(ws[j]); if (!m) inv.set(ws[j], m = []);
+          k = m.length - 2;
+          if (k < 0 || m[k] !== pi) { m.push(pi, 0); k += 2; }
+          m[k + 1] += by;
+        }
+      }
+      for (i = 0; i < N; i++) { t = toks(P[i].t); x = toks(P[i].x); put(t, i, 2); put(x, i, 1); len[i] = 2 * t.length + x.length; sum += len[i]; }
+      avg = sum / N;
+      for (i = 0; i < N; i++) K[i] = 1.2 * (0.25 + 0.75 * len[i] / avg);
+      return { inv: inv, K: K };
+    }
+    function warm() { if (!IX) IX = build(); }
+    if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 2000 }); else setTimeout(warm, 300);
     function search(q) {
-      var qs = toks(q).map(function (w) { return [w].concat(ALIAS[w] ? ALIAS[w].split(' ').map(stem) : []); });
+      var qs = toks(q).map(function (w) { return [w].concat(ALIAS.hasOwnProperty(w) ? ALIAS[w].split(' ').map(stem) : []); });
       if (!qs.length) return [];
-      return P.map(function (p, i) {
-        var s = 0;
-        qs.forEach(function (alts) {
-          var best = 0;
-          alts.forEach(function (w) { var f = TF[i].f[w]; if (!f) return; var idf = Math.log(1 + (N - df[w] + 0.5) / (df[w] + 0.5)); best = Math.max(best, idf * (f * 2.2) / (f + 1.2 * (0.25 + 0.75 * TF[i].len / avg))); });
-          s += best;
-        });
-        return { p: p, s: s };
-      }).filter(function (r) { return r.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 6);
+      warm();
+      // The same sums in the same order as before: per word of the question, the best of the word and its
+      // other names is added to the passage's score.
+      var score = new Float64Array(N), best = new Float64Array(N), out = [], g, a, i, m, d, idf, pi, f, v;
+      for (g = 0; g < qs.length; g++) {
+        for (a = 0; a < qs[g].length; a++) {
+          m = IX.inv.get(qs[g][a]); if (!m) continue;
+          d = m.length / 2; idf = Math.log(1 + (N - d + 0.5) / (d + 0.5));
+          for (i = 0; i < m.length; i += 2) { pi = m[i]; f = m[i + 1]; v = idf * (f * 2.2) / (f + IX.K[pi]); if (v > best[pi]) best[pi] = v; }
+        }
+        for (i = 0; i < N; i++) if (best[i]) { score[i] += best[i]; best[i] = 0; }
+      }
+      for (i = 0; i < N; i++) if (score[i] > 0) out.push({ p: P[i], s: score[i] });
+      return out.sort(function (a, b) { return b.s - a.s; }).slice(0, 6);
     }
     root.innerHTML = '<div class="ask"><div class="qa-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
       '<input id="ask-q" type="search" autocomplete="off" spellcheck="false" placeholder="Ask anything about the work, e.g. what do I send for a van pickup?" aria-label="Your question"></div>' +

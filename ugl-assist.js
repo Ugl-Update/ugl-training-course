@@ -104,41 +104,78 @@
 
   // ---- the index and the search
   var index = null, loading = null;
-  function words(s) { return String(s).toLowerCase().replace(/[^a-z0-9#$ ]+/g, ' ').split(/\s+/).filter(Boolean); }
+  // The words of a text: the runs of a-z 0-9 # $ in its lower-cased form.
+  function words(s) { return String(s).toLowerCase().match(/[a-z0-9#$]+/g) || []; }
   function stem(w) { return w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w; }
-  function toks(s) { return words(s).filter(function (w) { return !STOP[w] && w.length > 1; }).map(stem); }
+  function toks(s) {
+    var ws = words(s), out = [], i, w;
+    for (i = 0; i < ws.length; i++) { w = ws[i]; if (!STOP[w] && w.length > 1) out.push(stem(w)); }
+    return out;
+  }
+  // The index: for every word, the passages it is in, with how often it occurs in the text and in the title
+  // (inv.get(word) = [passage, in text, in title, passage, ...], passages in order), and the length of every
+  // passage's text in words (nx). A question looks its words up; it does not walk the words of every passage.
+  // The built index is kept for the tab next to the passages (sessionStorage), so the next page reads it back
+  // instead of going through every passage again. `sig` ties it to the copy of the passages it was built from.
+  var IX = 'ugl-ask-ix', IXV = 1;
+  function keepIx(ix, sig) {
+    var w = [], m = []; ix.inv.forEach(function (v, k) { w.push(k); m.push(v); });
+    try { sessionStorage.setItem(IX, JSON.stringify({ v: IXV, sig: sig, nx: ix.nx, w: w, m: m })); } catch (e) {}
+  }
+  function keptIx(ps, sig) {
+    try {
+      var k = JSON.parse(sessionStorage.getItem(IX) || 'null'), inv, i;
+      if (!k || k.v !== IXV || k.sig !== sig || k.nx.length !== ps.length || k.w.length !== k.m.length) return null;
+      inv = new Map(); for (i = 0; i < k.w.length; i++) inv.set(k.w[i], k.m[i]);
+      return { ps: ps, inv: inv, nx: k.nx, n: ps.length };
+    } catch (e) { return null; }
+  }
   function prepare(data) {
-    var ps = (data && data.passages) || [];
-    var df = {};
-    ps.forEach(function (p) {
-      p._t = toks(p.t); p._x = toks(p.x); var seen = {};
-      p._t.concat(p._x).forEach(function (w) { if (!seen[w]) { seen[w] = 1; df[w] = (df[w] || 0) + 1; } });
-    });
-    return { ps: ps, df: df, n: ps.length };
+    var ps = (data && data.passages) || [], n = ps.length, inv = new Map(), nx = new Array(n), pi, x;
+    function put(ws, pi, at) {
+      for (var i = 0, m, k; i < ws.length; i++) {
+        m = inv.get(ws[i]); if (!m) inv.set(ws[i], m = []);
+        k = m.length - 3;
+        if (k < 0 || m[k] !== pi) { m.push(pi, 0, 0); k += 3; }
+        m[k + at]++;
+      }
+    }
+    for (pi = 0; pi < n; pi++) { x = toks(ps[pi].x); nx[pi] = x.length; put(toks(ps[pi].t), pi, 2); put(x, pi, 1); }
+    return { ps: ps, inv: inv, nx: nx, n: n };
   }
   function search(q, k) {
     if (!index) return [];
-    var qs = []; words(q).forEach(function (w) { qs.push(w); if (ALIAS[w]) qs = qs.concat(ALIAS[w].split(' ')); });
+    var qs = []; words(q).forEach(function (w) { qs.push(w); if (ALIAS.hasOwnProperty(w)) qs = qs.concat(ALIAS[w].split(' ')); });
     qs = qs.filter(function (w) { return !STOP[w] && w.length > 1; }).map(stem);
     if (!qs.length) return [];
-    var out = [];
-    index.ps.forEach(function (p) {
-      var s = 0;
-      qs.forEach(function (w) {
-        var idf = Math.log(1 + index.n / (1 + (index.df[w] || 0)));
-        var tx = p._x.filter(function (x) { return x === w; }).length, tt = p._t.filter(function (x) { return x === w; }).length;
-        if (tx) s += idf * (tx * 2.2 / (tx + 1.2 * (0.25 + 0.75 * p._x.length / 60)));
-        if (tt) s += idf * 2.5;
-      });
-      if (s > 0) out.push({ p: p, s: s });
-    });
+    // The same sums in the same order as before: for each word of the question in turn, its text part and
+    // then its title part are added to the passage's score.
+    var n = index.n, nx = index.nx, score = new Float64Array(n), out = [], i, j, m, idf, p, tx, tt;
+    for (j = 0; j < qs.length; j++) {
+      m = index.inv.get(qs[j]); if (!m) continue;
+      idf = Math.log(1 + n / (1 + m.length / 3));
+      for (i = 0; i < m.length; i += 3) {
+        p = m[i]; tx = m[i + 1]; tt = m[i + 2];
+        if (tx) score[p] += idf * (tx * 2.2 / (tx + 1.2 * (0.25 + 0.75 * nx[p] / 60)));
+        if (tt) score[p] += idf * 2.5;
+      }
+    }
+    for (i = 0; i < n; i++) if (score[i] > 0) out.push({ p: index.ps[i], s: score[i] });
     return out.sort(function (a, b) { return b.s - a.s; }).slice(0, k || 3);
   }
   function loadIndex() {
     if (index) return Promise.resolve(index);
     if (loading) return loading;
     if (window.UGL_ASK_INDEX) { index = prepare(window.UGL_ASK_INDEX); return Promise.resolve(index); }
-    try { var c = sessionStorage.getItem('ugl-ask-index'); if (c) { index = prepare(JSON.parse(c)); return Promise.resolve(index); } } catch (e) {}
+    try {
+      var c = sessionStorage.getItem('ugl-ask-index');
+      if (c) {
+        var d = JSON.parse(c), sig = c.length + ':' + ((d && d.passages) || []).length;
+        index = keptIx((d && d.passages) || [], sig);
+        if (!index) { index = prepare(d); keepIx(index, sig); }
+        return Promise.resolve(index);
+      }
+    } catch (e) {}
     var db = window.uglDb, cfg = window.UGL_CONFIG;
     if (!db || !cfg || !window.uglFn) return Promise.reject(new Error('offline'));
     loading = db.auth.getSession().then(function (r) {
@@ -152,8 +189,9 @@
         .then(function (data) {
           // A storage error is not an index: never keep it, so the next question tries again.
           if (!data || !data.passages || !data.passages.length) throw new Error('index');
-          try { sessionStorage.setItem('ugl-ask-index', JSON.stringify(data)); } catch (e) {}
-          index = prepare(data); return index;
+          var raw = JSON.stringify(data);
+          try { sessionStorage.setItem('ugl-ask-index', raw); } catch (e) {}
+          index = prepare(data); keepIx(index, raw.length + ':' + data.passages.length); return index;
         });
     });
     loading.catch(function () { loading = null; });

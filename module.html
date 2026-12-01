@@ -182,18 +182,26 @@
 
     // ---- A pack (tools/pack.py) is one download holding many small files: a 4-byte little-endian
     // header length, a JSON header {key: [offset, length, mime?]}, then the blobs back to back.
-    // Fills `into` with an object URL per key and resolves with it; `mime` is for entries whose
-    // header carries none.
+    // Fills `into` with an object URL per key (made when the key is first read) and resolves with it;
+    // `mime` is for entries whose header carries none.
     // A page's pack lives next to the others under audio/ or media/ by file name (pages/road-3a.html -> media/road-3a.pack).
     function packPath(kind) { return kind + '/' + file.replace(/^.*\//, '').replace(/\.html$/, '.pack'); }
     function readPack(blob, into, mime) {
       return blob.slice(0, 4).arrayBuffer().then(function (b) {
         var n = new DataView(b).getUint32(0, true);
         return blob.slice(4, 4 + n).text().then(function (t) {
-          var head = JSON.parse(t), base = 4 + n;
-          Object.keys(head).forEach(function (k) {
-            into[k] = URL.createObjectURL(blob.slice(base + head[k][0], base + head[k][0] + head[k][1], head[k][2] || mime));
+          var head = JSON.parse(t), base = 4 + n, keys = Object.keys(head), next = 0;
+          // An object URL costs two round trips to the browser process, so 86 of them in one go freeze the
+          // page. Each is made when its key is first read (and kept); the rest follow one at a time.
+          keys.forEach(function (k) {
+            var h = head[k], url = '';
+            Object.defineProperty(into, k, {
+              enumerable: true, configurable: true,
+              get: function () { return url || (url = URL.createObjectURL(blob.slice(base + h[0], base + h[0] + h[1], h[2] || mime))); },
+              set: function (v) { url = v; }
+            });
           });
+          (function warm() { if (next < keys.length) { void into[keys[next++]]; setTimeout(warm, 25); } })();
           return into;
         });
       });
@@ -219,10 +227,18 @@
     function loadMedia() {
       var path = packPath('media'), M = window.UGL_IMG || (window.UGL_IMG = {});
       function place() {
-        document.querySelectorAll('img').forEach(function (img) {
-          var src = img.getAttribute('src') || '', m = /#k=([\w-]+)$/.exec(src) || /%23k%3D([\w-]+)$/.exec(src);
-          if (m && M[m[1]]) img.src = M[m[1]];
-        });
+        var imgs = document.querySelectorAll('img'), i = 0;
+        // A swap may have to make the picture's object URL (readPack), so a page with many pictures is
+        // done in turns of about 8 ms, in page order, and the page keeps answering while they arrive.
+        (function turn() {
+          for (var t = performance.now(); i < imgs.length; i++) {
+            var img = imgs[i], src = img.getAttribute('src') || '', m = /#k=([\w-]+)$/.exec(src) || /%23k%3D([\w-]+)$/.exec(src);
+            if (m && M[m[1]]) {
+              img.src = M[m[1]];
+              if (performance.now() - t > 8 && i + 1 < imgs.length) { i++; setTimeout(turn, 0); return; }
+            }
+          }
+        })();
       }
       (mediaEarly || getFile(path, 'media')).then(function (blob) {
         return readPack(blob, M, 'image/webp');
@@ -317,8 +333,9 @@
       var sub = document.querySelector('.topbar__sub');
       if (sub && /ACADEMY|Academy|TRAINING COURSE|Training course/.test(sub.textContent)) sub.textContent = '/ Training course';
       protect();
-      // Road pages carry "#k=<key>" placeholders; decks build theirs at run time from a URL-encoded stub ("%23k%3D").
-      if (item.media || /#k=[\w-]+/.test(html) || /%23k%3D/.test(html)) loadMedia();
+      // Road pages carry "#k=<key>" placeholders; decks build theirs at run time from a stub ("data:,#k=", or
+      // the older URL-encoded "%23k%3D").
+      if (item.media || /#k=[\w-]+/.test(html) || /data:,#k=/.test(html) || /%23k%3D/.test(html)) loadMedia();
       if (deferredVoice) loadNarration();
       // Deep links like module.html?m=email-course#m6: jump to the section once the page has laid out.
       if (location.hash.length > 1) {
@@ -355,11 +372,12 @@
       function width(fig) { return fig.clientWidth || pagesEl.clientWidth; }
       function render(fig) {
         var n = +fig.getAttribute('data-n'), w = width(fig);
-        if (fig._w === w) return;
-        fig._w = w;
+        // Drawn again only when the page width or the pixel ratio changed (a phone's address bar changes neither).
+        var dpr = Math.min(window.devicePixelRatio || 1, 2), key = w + '@' + dpr;
+        if (fig._w === key) return;
+        fig._w = key;
         pdf.getPage(n).then(function (page) {
           var base = page.getViewport({ scale: 1 });
-          var dpr = Math.min(window.devicePixelRatio || 1, 2);
           var vp = page.getViewport({ scale: w / base.width * dpr });
           var canvas = fig.querySelector('canvas');
           canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
@@ -385,7 +403,7 @@
         document.getElementById('pdf-pos').textContent = 'Page ' + cur + ' of ' + figs.length;
       }
       window.addEventListener('scroll', where, { passive: true });
-      window.addEventListener('resize', function () { figs.forEach(function (f) { f._w = 0; io.unobserve(f); io.observe(f); }); });
+      window.addEventListener('resize', function () { figs.forEach(function (f) { io.unobserve(f); io.observe(f); }); });
 
       import('./vendor/pdfjs/pdf.min.mjs').then(function (pdfjs) {
         pdfjs.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.mjs';
