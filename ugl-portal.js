@@ -370,7 +370,8 @@
       var keep = {};
       ITEMS.forEach(function (it) {
         keep[it.path] = 1;
-        ['audio', 'media'].forEach(function (p) { keep[p + '/' + it.path.replace(/\.html$/, '.pack')] = 1; });
+        // A page's packs are kept by file name alone, as module.html names them (pages/road-3a.html -> media/road-3a.pack).
+        ['audio', 'media'].forEach(function (p) { keep[p + '/' + it.path.replace(/^.*\//, '').replace(/\.html$/, '.pack')] = 1; });
       });
       caches.open(window.uglCacheName || 'ugl-content-v1').then(function (c) {
         return c.keys().then(function (ks) {
