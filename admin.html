@@ -331,7 +331,9 @@
     }
 
     function render() {
-      var d = data, m = model && Date.now() - model.at < 60000 ? model : (model = modelOf(d)), alerts = m.alerts, by = m.by, opens7 = m.opens7, secs7 = m.secs7, alerts7 = m.alerts7, trainees = m.trainees, nudges = m.nudges;
+      // (a clock set back makes the age negative: that model is not used either)
+      var age = model ? Date.now() - model.at : -1;
+      var d = data, m = age >= 0 && age < 60000 ? model : (model = modelOf(d)), alerts = m.alerts, by = m.by, opens7 = m.opens7, secs7 = m.secs7, alerts7 = m.alerts7, trainees = m.trainees, nudges = m.nudges;
       // The trainee table comes first: the people who need a nudge at the top, then everyone by last activity.
       var h = '<section class="adm-sec"><div class="adm-h"><h2>Trainees</h2><span>' + trainees + (trainees === 1 ? ' trainee' : ' trainees') + ' · ' + COURSE.length + ' course lessons' +
         (nudges ? ' · ' + nudges + (nudges === 1 ? ' needs' : ' need') + ' a nudge' : '') + '</span></div><div class="tbl-wrap"><table class="adm"><thead><tr>' +
