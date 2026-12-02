@@ -276,7 +276,8 @@
     }
 
     // What the page needs from the loaded rows, worked out once per load. A click (Details, Access, Show all)
-    // draws the page again from this and does not read every row again.
+    // draws the page again from this and does not read every row again. It is kept for a minute: on a tab
+    // left open, the next click after that counts "last 7 days" and the quiet days from the time it is now.
     var model = null;
     function modelOf(d) {
       var week = Date.now() - 7 * DAY, alerts = alertsOf(d), by = {};
@@ -326,11 +327,11 @@
         else if (!finished && (!s.last || now - new Date(s.last) > 7 * DAY)) s.why = 'No activity for ' + (s.last ? Math.floor((now - new Date(s.last)) / DAY) + ' days' : 'a week or more');
       });
       var nudges = Object.keys(by).filter(function (id) { return by[id].why; }).length;
-      return { alerts: alerts, by: by, opens7: opens7, secs7: secs7, alerts7: alerts7, trainees: trainees, nudges: nudges };
+      return { at: now, alerts: alerts, by: by, opens7: opens7, secs7: secs7, alerts7: alerts7, trainees: trainees, nudges: nudges };
     }
 
     function render() {
-      var d = data, m = model || (model = modelOf(d)), alerts = m.alerts, by = m.by, opens7 = m.opens7, secs7 = m.secs7, alerts7 = m.alerts7, trainees = m.trainees, nudges = m.nudges;
+      var d = data, m = model && Date.now() - model.at < 60000 ? model : (model = modelOf(d)), alerts = m.alerts, by = m.by, opens7 = m.opens7, secs7 = m.secs7, alerts7 = m.alerts7, trainees = m.trainees, nudges = m.nudges;
       // The trainee table comes first: the people who need a nudge at the top, then everyone by last activity.
       var h = '<section class="adm-sec"><div class="adm-h"><h2>Trainees</h2><span>' + trainees + (trainees === 1 ? ' trainee' : ' trainees') + ' · ' + COURSE.length + ' course lessons' +
         (nudges ? ' · ' + nudges + (nudges === 1 ? ' needs' : ' need') + ' a nudge' : '') + '</span></div><div class="tbl-wrap"><table class="adm"><thead><tr>' +

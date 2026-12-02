@@ -43,7 +43,7 @@ def unpack_media(out):
     for p in sorted([*media.glob("road-*.pack"), *media.glob("email-course.pack")]):
         for k, (data, mime) in unpack(p.read_bytes()).items():
             names[k] = f"{k}.{mime.split('/')[1]}"
-            if not (d / names[k]).exists():
+            if not (d / names[k]).exists() or (d / names[k]).read_bytes() != data:
                 (d / names[k]).write_bytes(data)
     return names
 

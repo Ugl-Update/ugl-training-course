@@ -336,8 +336,9 @@
       if (sub && /ACADEMY|Academy|TRAINING COURSE|Training course/.test(sub.textContent)) sub.textContent = '/ Training course';
       protect();
       // Road pages carry "#k=<key>" placeholders; decks build theirs at run time from a stub ("data:,#k=", or
-      // the older URL-encoded "%23k%3D").
-      if (item.media || /#k=[\w-]+/.test(html) || /data:,#k=/.test(html) || /%23k%3D/.test(html)) loadMedia();
+      // the older URL-encoded "%23k%3D"). The page itself decides, not the catalog: a page from before its
+      // pictures moved to a pack has them inside and wants none.
+      if (/#k=[\w-]+/.test(html) || /data:,#k=/.test(html) || /%23k%3D/.test(html)) loadMedia();
       if (deferredVoice) loadNarration();
       // Deep links like module.html?m=email-course#m6: jump to the section once the page has laid out.
       if (location.hash.length > 1) {

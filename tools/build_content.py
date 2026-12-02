@@ -542,7 +542,8 @@ def render_email_course(path):
     so the text shows first; module.html puts each picture in when the pack arrives."""
     pictures = {}
     def picture(src, alt):
-        """A blank of the picture's own size (so nothing moves when it arrives) whose "#k=<key>" names it in the pack."""
+        """A blank of the picture's own size whose "#k=<key>" names it in the pack. The size is on the <img> too:
+        a lazy picture far down the page has not even loaded its blank, and its box must be there all the same."""
         m = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)", src)
         if not m: return f'<img src="{src}" alt="{alt}" loading="lazy">'
         data = base64.b64decode(m.group(2)); key = f"ec{len(pictures) + 1}"
@@ -550,7 +551,7 @@ def render_email_course(path):
         w, h = Image.open(io.BytesIO(data)).size
         blank = ("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22"
                  f"%20width%3D%22{w}%22%20height%3D%22{h}%22%2F%3E")
-        return f'<img src="{blank}#k={key}" alt="{alt}" loading="lazy">'
+        return f'<img src="{blank}#k={key}" width="{w}" height="{h}" alt="{alt}" loading="lazy">'
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
     body = soup.body
