@@ -2,6 +2,9 @@
 -- staging gateway (content-staging, bucket course-staging) finds its own files. Calls without p_bucket
 -- keep checking the live "course" bucket. This is the canonical definition of the function; the limits
 -- (60 requests per 10 minutes, 14 distinct lessons = bulk download, 9 = flagged) live here.
+-- NOTE: the live database runs this same function with HIGHER limits (120 / 30 / 20), set afterwards by
+-- launch/raise-lesson-limits.sql in the content repository. Running this file again would put the lower
+-- limits back and block trainees who click through the road quickly; run that file instead.
 drop function if exists public.gateway_open(uuid, text, text, text, text, text, jsonb, text, text[]);
 create or replace function public.gateway_open(
   p_user uuid, p_module text, p_path text, p_part text, p_ip text, p_ua text, p_signals jsonb, p_block text, p_flags text[],

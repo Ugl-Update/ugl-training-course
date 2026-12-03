@@ -119,6 +119,17 @@ async function autoBlock(user: { id: string; email?: string }, reason: string, c
 }
 const SAFE_PATH = /^[A-Za-z0-9._\-\/ ()]{1,200}$/;
 const SIGNAL_KEYS = ["ua", "wd", "headless", "langs", "plat", "tz", "scr", "touch", "hc", "brands"];
+// The user id a token claims, read WITHOUT checking the token. Only ever used to start one read early
+// (see the handler); nothing is decided, logged or returned on the strength of it.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function claimedId(token: string): string | null {
+  try {
+    const sub = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub;
+    return typeof sub === "string" && UUID.test(sub) ? sub : null;
+  } catch {
+    return null;
+  }
+}
 
 // The site's catalog (ugl-catalog.js) says which file belongs to which item and whether it is a lesson
 // or a tool. Read from the live site, one item per line, and kept for 5 minutes.
@@ -182,6 +193,14 @@ Deno.serve(async (req) => {
   const header = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const token = header || (body.action === "event" && typeof body.token === "string" ? body.token : "");
   if (!token) return json({ error: "signin" }, 401);
+  // The access limit is read while the token is being checked: two calls at once instead of one after
+  // the other. The id comes from the token before it is verified, so the answer is used only after
+  // getUser has accepted the token and returned that same id, and only if the read itself succeeded;
+  // in every other case it is thrown away and the limit is read below exactly as before.
+  const claimed = body.action === "open" ? claimedId(token) : null;
+  const limitEarly = claimed
+    ? db.from("user_access").select("mode,items").eq("user_id", claimed).maybeSingle().then((r) => r, () => null)
+    : null;
   const { data: auth, error: authErr } = await db.auth.getUser(token);
   const user = auth?.user;
   if (authErr || !user) return json({ error: "signin" }, 401);
@@ -225,7 +244,8 @@ Deno.serve(async (req) => {
   else if (AGENT_UA.test(ua) || AGENT_UA.test(String(s.ua || ""))) block = "ai-browser";
   if (!block) {
     // If the limit cannot be read, refuse rather than treat the person as unlimited.
-    const { data: limit, error: limitErr } = await db.from("user_access").select("mode,items").eq("user_id", user.id).maybeSingle();
+    const early = limitEarly && claimed === user.id ? await limitEarly : null;
+    const { data: limit, error: limitErr } = early && !early.error ? early : await db.from("user_access").select("mode,items").eq("user_id", user.id).maybeSingle();
     if (limitErr) return json({ error: "server" }, 500);
     if (limit) block = await accessProblem(stage, limit, String(body.module || ""), path, part);
   }
@@ -242,6 +262,10 @@ Deno.serve(async (req) => {
     }))
     : null;
 
+  // The 60-second link is made while the database checks and logs the request. It is sent only when
+  // the verdict allows the file; on a refusal it is dropped unused. A request refused above gets none.
+  const signing = block ? null : db.storage.from(STAGES[stage].bucket).createSignedUrl(path, 60);
+  signing?.catch(() => {}); // a refusal returns without waiting for it
   const { data: verdict, error } = await db.rpc("gateway_open", {
     p_user: user.id, p_module: body.module ? String(body.module) : null, p_path: path, p_part: part,
     p_ip: ip, p_ua: ua, p_signals: signals, p_block: block, p_flags: flags, p_bucket: STAGES[stage].bucket,
@@ -258,7 +282,7 @@ Deno.serve(async (req) => {
     return json({ error: "blocked", reason }, reason === "not-found" ? 404 : 403);
   }
 
-  const { data: signed, error: signErr } = await db.storage.from(STAGES[stage].bucket).createSignedUrl(path, 60);
+  const { data: signed, error: signErr } = await (signing ?? db.storage.from(STAGES[stage].bucket).createSignedUrl(path, 60));
   if (signErr || !signed) return json({ error: "server" }, 500);
   return json({ url: signed.signedUrl, etag: verdict.etag, size: verdict.size, flags: verdict.flags });
 });
