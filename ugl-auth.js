@@ -9,7 +9,10 @@
   // its deploy workflow). It talks to the staging gateway and helper and keeps its own page cache; sign-in,
   // progress and the admin tools are the same as on the live site.
   var STAGE = window.UGL_STAGE = cfg.stage === 'staging' ? 'staging' : 'live', STAGED = { content: 1, ask: 1 };
-  window.uglFn = function (name) { return cfg.url + '/functions/v1/' + name + (STAGE === 'staging' && STAGED[name] ? '-staging' : ''); };
+  // fnRegion (ugl-config.js) names the region the functions run in. A value that is not shaped like a
+  // region is ignored, so a typo there cannot break lesson opens.
+  var REGION = /^[a-z]{2}-[a-z]+-\d$/.test(cfg.fnRegion || '') ? '?forceFunctionRegion=' + cfg.fnRegion : '';
+  window.uglFn = function (name) { return cfg.url + '/functions/v1/' + name + (STAGE === 'staging' && STAGED[name] ? '-staging' : '') + REGION; };
   window.uglCacheName = STAGE === 'staging' ? 'ugl-content-staging' : 'ugl-content-v1';
   window.uglClearCaches = function () { try { if (window.caches) { caches.delete('ugl-content-v1'); caches.delete('ugl-content-staging'); } } catch (e) {} };
   window.uglStageBadge = function (doc) {
