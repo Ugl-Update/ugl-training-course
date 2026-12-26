@@ -215,7 +215,7 @@ def check_bol(src, shell):
 #bol-msg:empty{display:none}#bol-verdict details{margin-top:10px}#bol-verdict summary{cursor:pointer;font-weight:600}#bol-verdict details b{display:inline;font-size:inherit}
 </style>"""
     body = """<div class="card"><h3>Photo of the BOL</h3><p>Whole page, flat, in good light. Up to 3 pages, as photos or a PDF.</p>
-<div class="field" style="margin:14px 0 0;max-width:460px"><label for="bol-cover">Does the carrier’s insurance cover hazmat?</label><select id="bol-cover"><option value="">No, or not sure</option><option value="yes">Yes, Safety confirmed it in writing for this material</option></select></div>
+<div class="field" style="margin:14px 0 0;max-width:460px"><label for="bol-cover">Is this load approved in writing?</label><select id="bol-cover"><option value="">No, or not sure</option><option value="yes">Yes, by Safety and by insurance</option></select></div>
 <div class="answers" style="margin-top:14px"><input type="file" id="bol-file" accept="image/*,application/pdf" multiple><label class="btn" for="bol-file">Add a photo or PDF</label><button type="button" class="btn btn--primary" id="bol-go" disabled>Check this BOL</button></div>
 <p class="note" id="bol-msg" role="status"></p><div class="bol-photos" id="bol-photos"></div></div>
 <div id="bol-out"></div>
