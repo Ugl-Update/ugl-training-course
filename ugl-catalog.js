@@ -22,7 +22,7 @@ window.UGL_CATALOG = {
     { id: 'inbox',     title: 'Email & inbox',    desc: 'Find the right move for any carrier or broker email.' },
     { id: 'weights',   title: 'Weights & limits', desc: 'Check a scale ticket, axle limits, state rules and chain laws.' },
     { id: 'reference', title: 'Reference',        desc: 'The words the team uses and who handles what.' },
-    { id: 'safety',    title: 'Safety',           desc: 'Decide what happens after an accident.' }
+    { id: 'safety',    title: 'Safety',           desc: 'Check a BOL for hazmat, and decide what happens after an accident.' }
   ],
   // hidden: true keeps the Simulator out of the site until the real cases are ready.
   simulator: { id: 'simulator', cases: 4, hidden: true },
@@ -79,6 +79,7 @@ window.UGL_CATALOG = {
     { id: 'chain-laws',         section: 'tools',  group: 'weights',    kind: 'file',   icon: 'snow',  tag: 'PDF',        title: 'Chain Laws',             path: 'files/chain-laws.pdf',                    desc: 'Chain requirements by state for trailer and drive axles.' },
     { id: 'glossary',           section: 'tools',  group: 'reference',  kind: 'tool',   icon: 'book',  tag: 'Search',     title: 'Glossary',               path: 'pages/glossary.html',                     desc: 'Every word and abbreviation the team uses, in plain English.' },
     { id: 'who-to-tag',         section: 'tools',  group: 'reference',  kind: 'tool',   icon: 'users', tag: 'Reference',  title: 'Who to Tag',             path: 'pages/who-to-tag.html',                   desc: 'Which team handles fuel, maintenance, ELD, EFS and the rest.' },
+    { id: 'check-bol',          section: 'tools',  group: 'safety',     kind: 'tool',   icon: 'alert', tag: 'Photo check', title: 'Check a BOL for Hazmat', path: 'pages/check-bol.html',                  desc: 'Add a photo of the BOL: is it hazmat, does it need placards, and is the paper correct.' },
     { id: 'accident-test',      section: 'tools',  group: 'safety',     kind: 'tool',   icon: 'alert', tag: 'Check',      title: 'Post-Accident Test Check', path: 'pages/accident-test.html',              desc: 'Four questions to decide whether a drug test is required.' },
 
     // ---- Simulator

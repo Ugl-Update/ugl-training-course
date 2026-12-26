@@ -199,11 +199,36 @@ $('gdown').onclick=function(){var s=atob(XLSX),n=s.length,a=new Uint8Array(n);wh
     return page.replace('<main class="page', '<main class="hz page')
 
 
+def check_bol(shell):
+    """The photo checker (Tools tab). The rules are tools/bol.js, the page's script tools/bol_page.js."""
+    here = pathlib.Path(__file__).resolve().parent
+    js = "\n".join((here / f).read_text(encoding="utf-8") for f in ("bol.js", "bol_page.js"))
+    css = """<style>
+.bol-photos{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 0}.bol-photos:empty{display:none}
+.bol-photos figure{flex:1 1 260px;max-width:100%;margin:0}.bol-photos img{display:block;width:100%;max-height:560px;object-fit:contain;object-position:top;background:var(--u-inset);border-radius:var(--u-r-ctl)}
+.hz .bol-photos .btn{margin-top:8px;padding:6px 11px;font-size:13px}
+.hz #bol-file{position:absolute;width:1px;height:1px;opacity:0}.hz #bol-file:focus-visible+label{outline:2px solid var(--u-live);outline-offset:2px}.hz #bol-file:disabled+label{opacity:.6;pointer-events:none}
+.bol-t td{padding:7px 8px}.bol-t th{padding:9px 8px}.bol-t .bol-txt td{border-bottom:0;padding-bottom:0;color:var(--u-text);overflow-wrap:anywhere}
+.bol-t input:not([type=checkbox]),.bol-t select{background:var(--u-inset);border:1px solid var(--u-line-2);border-radius:var(--u-r-ctl);color:var(--u-text);font:500 13.5px var(--u-mono);padding:7px 8px;min-width:0}
+.bol-t input[type=checkbox]{width:18px;height:18px;accent-color:var(--u-live)}
+#bol-verdict{margin:22px 0 34px;scroll-margin-top:90px}.hz #bol-verdict .out b{font-size:20px}.bol-open{margin-top:10px;font-weight:600;color:var(--u-text)}
+#bol-msg:empty{display:none}
+</style>"""
+    body = """<div class="card"><h3>Photo of the BOL</h3><p>Whole page, flat, in good light. Up to 3 pages, as photos or a PDF.</p>
+<div class="answers" style="margin-top:14px"><input type="file" id="bol-file" accept="image/*,application/pdf" multiple><label class="btn" for="bol-file">Add a photo or PDF</label><button type="button" class="btn btn--primary" id="bol-go" disabled>Check this BOL</button></div>
+<p class="note" id="bol-msg" role="status"></p><div class="bol-photos" id="bol-photos"></div></div>
+<div id="bol-out"></div>
+<p class="note">The photo is sent to Groq, an outside AI service, only to read the text. This site does not keep the photo or what it says. The answer comes from the rules in the <a href="module.html?m=hazmat-guide">hazmat guide</a>, not from the AI. The reader can make mistakes, and the tool does not check second hazards or every exception. Safety makes the final call.</p>"""
+    page = shell("Check a BOL for Hazmat", "Hazmat", "Add a photo of the BOL. The tool reads it, tells you if the load is hazmat and needs placards, and lists what is wrong on the paper.",
+                 body, chips=["photo or PDF", "!Safety makes the final call"], script=CSS + css + "<script>\n" + js + "</script>", wide=True)
+    return page.replace('<main class="page', '<main class="hz page')
+
+
 def pages(sources, shell, toc_script):
     """{bucket path: html} for the section."""
     src = pathlib.Path(sources) / "hazmat"
     return {"pages/hazmat-guide.html": guide(src, shell, toc_script), "pages/hazmat-checklist.html": checklist(src, shell, toc_script),
-            "pages/safedrive-registration.html": registration(src, shell)}
+            "pages/safedrive-registration.html": registration(src, shell), "pages/check-bol.html": check_bol(shell)}
 
 
 CHECK_JS = "<script>(function(){" + COPY_JS + """
