@@ -15,6 +15,7 @@ import docx
 from PIL import Image
 from pack import pack
 from road import Road, js_data
+import hazmat
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = pathlib.Path(os.environ.get("UGL_SOURCES", ROOT.parent / "ugl-training-sources"))  # private content repo
@@ -844,6 +845,9 @@ def main():
     w("pages/email-course.html", page); w("media/email-course.pack", pictures)
     w("pages/email-answers.html", page_email_answers(SRC / "email-answers.json", SRC / "carrier-dispatch-email-course.html"))
     w("pages/dot-levels.html", page_levels()); w("pages/accident-test.html", page_accident())
+    for path, page in hazmat.pages(SRC, shell, TOC_SCRIPT).items():
+        w(path, page)
+        if "registration" not in path: extra += page_passages(path[6:-5], "Hazmat guide" if "guide" in path else "Hazmat release checklist", page)
     page = page_fix_weight(); w("pages/fix-the-weight.html", page); extra += page_passages("fix-the-weight", "Fix the Weight", page)
     # The road: its pages carry only data; the shared script lives on the public site next to the stylesheets.
     road_js = "".join((ROOT / "tools" / "road" / f"{n}.js").read_text(encoding="utf-8") for n in ("common", "drills", "tools"))

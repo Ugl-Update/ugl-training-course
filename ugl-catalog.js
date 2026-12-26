@@ -14,6 +14,7 @@ window.UGL_CATALOG = {
     { id: 'start',      title: 'Basics',              desc: 'Industry basics, who does what, and the reference guide every dispatcher keeps open.' },
     { id: 'workflow',   title: 'Daily Workflow',      desc: 'The routines you repeat every day: updates, rate confirmations, emails and pickups.' },
     { id: 'equipment',  title: 'Equipment Policies',  desc: 'Dispatching policy for each trailer type: what must be confirmed before you give “Good to Go”.' },
+    { id: 'hazmat',     title: 'Hazmat',              desc: 'Stop before you book: which loads a carrier can take, how the BOL must look, and what Safety checks before a release.' },
     { id: 'compliance', title: 'Compliance & Safety', desc: 'FMCSA rules, roadside inspections and crash reviews.' }
   ],
   toolGroups: [
@@ -29,7 +30,7 @@ window.UGL_CATALOG = {
     // ---- Course: the road (in order)
     { id: 'road-0',             section: 'course', media: true, track: 'road',       kind: 'stop',   tag: 'Start here', title: 'Start Here: the world you work in',            path: 'pages/road-0.html',  desc: 'Trucks and trailers, the US map and time zones, the words we use, and how we work in the groups.' },
     { id: 'road-1',             section: 'course', track: 'road',       kind: 'stop',   tag: 'Stage 1',    title: 'Rate confirmation and the road to the shipper', path: 'pages/road-1.html',  desc: 'Prepare the driver for the load and send the right update on the way.' },
-    { id: 'road-2',             section: 'course', track: 'road',       kind: 'stop',   tag: 'Stage 2',    title: 'At the shipper',                                path: 'pages/road-2.html',  desc: 'The shipper clock: news at 2 hours, email then call the broker at 3–4, detention after 4.' },
+    { id: 'road-2',             section: 'course', track: 'road',       kind: 'stop',   tag: 'Stage 2',    title: 'At the shipper',                                path: 'pages/road-2.html',  desc: 'The shipper clock: news at 2 hours, email then call the broker at 3–4. Detention depends on the RC we signed, usually after 2 hours past our appointment.' },
     { id: 'road-3a',            section: 'course', media: true, track: 'road',       kind: 'stop',   tag: 'Stage 3',    title: 'Truck loaded: paperwork and reefer',            path: 'pages/road-3a.html', desc: 'BOL vs RC, the reefer screen and pulp. Good to go or hold?' },
     { id: 'road-3b',            section: 'course', media: true, track: 'road',       kind: 'stop',   tag: 'Stage 3',    title: 'Truck loaded: securement and weight',           path: 'pages/road-3b.html', desc: 'Pallets, straps and the scale: fix the weight before the truck leaves.' },
     { id: 'road-4',             section: 'course', track: 'road',       kind: 'stop',   tag: 'Stage 4',    title: 'Special cases',                                 path: 'pages/road-4.html',  desc: 'Sealed from inside, no seal, the wrong temperature: what the driver does and the sentence the broker gets.' },
@@ -56,6 +57,10 @@ window.UGL_CATALOG = {
     { id: 'policy-flatbed',     section: 'course', track: 'equipment',  kind: 'policy', tag: 'Policy',    title: 'Flatbed Dispatching Policy',    path: 'pages/policy-flatbed.html',               desc: 'Equipment, securement, oversize loads and permits for flatbed and step deck.' },
     { id: 'policy-power-only',  section: 'course', track: 'equipment',  kind: 'policy', tag: 'Policy',    title: 'Power Only Dispatching Policy', path: 'pages/policy-power-only.html',            desc: 'Trailer inspection, tracking and return rules for power only loads.' },
     { id: 'cargo-claims',       section: 'course', track: 'equipment',  kind: 'file',   tag: 'PDF',       title: 'Preventing Cargo Claims',       path: 'files/cargo-claims-presentation.pdf',     desc: '28-slide presentation on avoiding claims on reefer, flatbed and PO loads.' },
+
+    { id: 'hazmat-guide',       section: 'course', track: 'hazmat',     kind: 'summary', tag: 'Guide',     title: 'Hazmat Loads: Stop Before You Book', path: 'pages/hazmat-guide.html',            desc: 'Which loads need placards, how a hazmat BOL must read, what moves without placards, a load checker and an 8-question quiz.' },
+    { id: 'hazmat-checklist',   section: 'course', track: 'hazmat',     kind: 'policy', tag: 'Checklist', title: 'Hazmat Release Checklist',      path: 'pages/hazmat-checklist.html',             desc: 'For Safety: what to check on the load and the carrier before a release, and what to do if the load is already booked.' },
+    { id: 'safedrive-registration', section: 'course', track: 'hazmat', kind: 'policy', tag: 'Form',      title: 'SafeDrive Academy Registration', path: 'pages/safedrive-registration.html',      desc: 'The details SafeDrive Academy needs for each person, ready to copy, and the empty Excel sheet.' },
 
     { id: 'fmcsa-summary',      section: 'course', track: 'compliance', kind: 'summary', tag: 'Summary',  title: 'FMCSA Compliance Manual 2026',  path: 'pages/fmcsa-summary.html',                desc: 'The 1,020-page manual in a 10-page summary: who is covered, drivers, testing, hours of service, vehicles, accidents and CSA.' },
     { id: 'dot-levels',         section: 'course', track: 'compliance', kind: 'ref',    tag: 'Reference', title: 'DOT Inspection Levels',         path: 'pages/dot-levels.html',                   desc: 'What is examined in each of the Level I to VI roadside inspections.' },
