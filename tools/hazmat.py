@@ -7,10 +7,8 @@ piece, not retyped; `check()` fails the build when a sentence of a source is mis
 What changes on the way: site styles instead of theirs; Print becomes Copy, because printing a lesson
 counts toward blocking the account (ugl-guard.js); and the quiz score goes to the admin page as a drill
 result. Nothing is sent to CellEx from here: the last step links to their own sign-off form.
-
-registration.xlsx is the empty SafeDrive Academy sheet (no person's details in it).
 """
-import base64, html, json, pathlib, re
+import html, json, pathlib, re
 from bs4 import BeautifulSoup
 
 GUIDE_URL = "https://hazmat.cellexconnect.com/"
@@ -176,29 +174,6 @@ def checklist(src, shell, toc_script):
     return page
 
 
-def registration(src, shell):
-    sheet = base64.b64encode((src / "registration.xlsx").read_bytes()).decode()
-    body = f"""<section class="sec" id="fill"><h2>Your line for the sheet</h2><p>The registration sheet has one line per person, with these five columns. Fill them in, copy the line and paste it into the first cell of an empty row in Excel, or into an email.</p>
-<div class="card"><div class="field"><label for="g0">COMPANY NAME</label><input id="g0" value="UNIFIED Services and Consulting"></div>
-<div class="grid2"><div class="field"><label for="g1">FIRST NAME</label><input id="g1" autocomplete="given-name"></div><div class="field"><label for="g2">LAST NAME</label><input id="g2" autocomplete="family-name"></div></div>
-<div class="grid2"><div class="field"><label for="g3">EMAIL ADDRESS</label><input id="g3" type="email" autocomplete="email"></div><div class="field"><label for="g4">POSITION WITHIN THE COMPANY</label><input id="g4" autocomplete="organization-title"></div></div>
-<div class="answers"><button class="btn btn--primary" type="button" id="gcopy">Copy my line</button></div><p class="note" id="gmsg" role="status">Nothing you type here is saved or sent.</p></div></section>
-<section class="sec" id="sheet"><h2>The registration sheet</h2><p>Registering several people? Download the empty sheet and fill in one row for each.</p>
-<div class="answers"><button class="btn" type="button" id="gdown">Download the Excel sheet</button></div></section>"""
-    script = CSS + "<script>(function(){" + COPY_JS + """
-var ids=['g0','g1','g2','g3','g4'],names=['company name','first name','last name','email address','position'];function $(i){return document.getElementById(i)}
-$('gcopy').onclick=function(){var v=ids.map(function(i){return $(i).value.replace(/\\s+/g,' ').trim()}),miss=names.filter(function(n,i){return !v[i]});
- if(miss.length){$('gmsg').textContent='Still missing: '+miss.join(', ')+'.';$(ids[v.indexOf('')]).focus();return}
- if(!$('g3').checkValidity()){$('gmsg').textContent='Check the email address.';$('g3').focus();return}
- $('gmsg').textContent='Nothing you type here is saved or sent.';copyText(this,v.join('\\t'),'Copy my line')};
-$('gdown').onclick=function(){var s=atob(XLSX),n=s.length,a=new Uint8Array(n);while(n--)a[n]=s.charCodeAt(n);
- var u=URL.createObjectURL(new Blob([a],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),l=document.createElement('a');l.href=u;l.download='SafeDrive_Academy_Registration.xlsx';document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)};
-})();</script>""".replace("XLSX", json.dumps(sheet))
-    page = shell("SafeDrive Academy Registration", "Hazmat", "Sign up for SafeDrive Academy: the details they need for each person, and the sheet to send them in.",
-                 body, chips=["5 details", "Excel sheet"], script=script)
-    return page.replace('<main class="page', '<main class="hz page')
-
-
 def check_bol(src, shell):
     """The photo checker (Tools tab). The rules (bol.js), the page's script (bol_page.js) and their
     tests are in sources/hazmat/tool of the private content repo: they state company policy."""
@@ -229,7 +204,7 @@ def pages(sources, shell, toc_script):
     """{bucket path: html} for the section."""
     src = pathlib.Path(sources) / "hazmat"
     return {"pages/hazmat-guide.html": guide(src, shell, toc_script), "pages/hazmat-checklist.html": checklist(src, shell, toc_script),
-            "pages/safedrive-registration.html": registration(src, shell), "pages/check-bol.html": check_bol(src, shell)}
+            "pages/check-bol.html": check_bol(src, shell)}
 
 
 CHECK_JS = "<script>(function(){" + COPY_JS + """
