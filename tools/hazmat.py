@@ -7,8 +7,11 @@ piece, not retyped; `check()` fails the build when a sentence of a source is mis
 What changes on the way: site styles instead of theirs; Print becomes Copy, because printing a lesson
 counts toward blocking the account (ugl-guard.js); and the quiz score goes to the admin page as a drill
 result. Nothing is sent to CellEx from here: the last step links to their own sign-off form.
+
+company.html, company-guide-note.html and company-quiz.js (same private folder) are our own rules: the lesson
+"Our Hazmat Rules" and the note above the guide. tool/test.js holds the lesson to the photo checker's answers.
 """
-import html, json, pathlib, re
+import html, json, pathlib, re, subprocess
 from bs4 import BeautifulSoup
 
 GUIDE_URL = "https://hazmat.cellexconnect.com/"
@@ -25,6 +28,8 @@ CSS = """<style>
 .hz .tick input{flex:0 0 18px;height:18px;margin-top:2px;accent-color:var(--u-live)}
 .hz .steps .blank{appearance:auto;height:auto;margin:0 4px;width:130px;max-width:100%;padding:6px 9px;border:1px solid var(--u-line-2);border-radius:var(--u-r-ctl);background:var(--u-inset);color:var(--u-text);font:500 14px var(--u-mono);display:inline-block;cursor:text}
 .hz .tbl th{cursor:default}
+#cases .tbl td{white-space:normal}#cases .tbl td:first-child{width:46%}#cases .tbl td:nth-child(2){width:20%}
+.hz>.gate{margin-bottom:28px}
 .hz .line{font:600 19px var(--u-mono);color:var(--u-text)}
 .hz .out{border-radius:var(--u-r-card);padding:14px 16px;margin-top:14px;font-size:14.5px;line-height:1.55;color:var(--u-text-2);background:var(--u-inset)}
 .hz .out b{display:block;font-size:16.5px;color:var(--u-text);margin-bottom:3px}
@@ -145,12 +150,30 @@ def guide(src, shell, toc_script):
 <p>I have read these handouts. I will not book hazmat without a written release from Safety.</p><button class="btn" type="button" id="rcopy">Copy this record</button></div>
 <p>Send the copied record to Safety. To send your name, company, score and number of tries to CellEx as well, use <a href="https://hazmat.cellexconnect.com/#quiz" target="_blank" rel="noopener">their own quiz and sign-off form</a>.</p></div></section>"""
     page = shell("Hazmat Loads: Stop Before You Book", "Hazmat", "For dispatchers. Learn which loads your carrier can take, how the BOL must look, and when to stop.",
-                 body + CREDIT % GUIDE_URL, chips=["3 handouts", "load checker", "8-question quiz", "!Safety makes the final call"], script=CSS + toc_script + GUIDE_JS, toc=toc)
+                 body + CREDIT % GUIDE_URL, chips=["3 handouts", "load checker", "8-question quiz", "!Safety makes the final call"], script=CSS + toc_script + GUIDE_JS, toc=toc,
+                 before=(src / "company-guide-note.html").read_text(encoding="utf-8"))
     page = page.replace('<main class="page', '<main class="hz page')
     check("guide", raw, page, {"Name: ____________________  Signature: ____________________  Date: ______________", "Sign and send to Safety",
                                "Your name, company, score and number of tries go to CellEx.", "Print or save this record",
                                "Next: 2. Reading the BOL", "Next: 3. No-placard loads", "Next: Quiz and sign-off"})
     return page
+
+
+def company(src, shell, toc_script):
+    """Our own rules, the real cases and ten practice loads."""
+    main = BeautifulSoup((src / "company.html").read_text(encoding="utf-8"), "html.parser")
+    toc = []
+    for s in main.find_all("section", recursive=False):
+        s["class"] = "sec"; toc.append((s["id"], s.h2.get_text(strip=True)))
+    for t in main.select("table"): t.wrap(main.new_tag("div", attrs={"class": "tbl-wrap"}))
+    quiz = json.loads(subprocess.run(["node", str(src / "company-quiz.js")], capture_output=True, text=True, check=True).stdout)
+    toc.append(("quiz", "Practice"))
+    body = str(main) + f"""<section class="sec" id="quiz"><h2>Practice</h2><p>{len(quiz)} loads. Choose what you do first.</p>
+<div class="card"><h3>Make the call <small id="qcount"></small></h3><div id="qbody"></div></div></section>"""
+    page = shell("Our Hazmat Rules", "Hazmat", "What we haul, what we refuse, and where hazmat hides on the paper. Read it after the hazmat guide.",
+                 body, chips=["real cases", f"{len(quiz)} practice loads", "!Safety makes the final call"],
+                 script=CSS + toc_script + COMPANY_JS.replace("QUIZ", json.dumps(quiz, ensure_ascii=False).replace("</", "<\\/")), toc=toc)
+    return page.replace('<main class="page', '<main class="hz page')
 
 
 def checklist(src, shell, toc_script):
@@ -204,6 +227,7 @@ def pages(sources, shell, toc_script):
     """{bucket path: html} for the section."""
     src = pathlib.Path(sources) / "hazmat"
     return {"pages/hazmat-guide.html": guide(src, shell, toc_script), "pages/hazmat-checklist.html": checklist(src, shell, toc_script),
+            "pages/hazmat-our-rules.html": company(src, shell, toc_script),
             "pages/check-bol.html": check_bol(src, shell)}
 
 
@@ -217,6 +241,22 @@ $('ccopy').onclick=function(){var r=d.querySelector('input[name=dec]:checked');
  var out=['HAZMAT RELEASE CHECKLIST'];[].forEach.call(d.querySelectorAll('.sec'),function(s){var li=s.querySelectorAll('.steps input[type=checkbox]');if(!li.length)return;out.push('',s.querySelector('h2').textContent);[].forEach.call(li,function(b){out.push((b.checked?'[x] ':'[ ] ')+text(b))})});
  out.push('','Decision: '+r.value,'Safety name: '+($('sname').value.trim()||'____'),'Date and time: '+($('swhen').value.trim()||'____'));copyText(this,out.join('\\n'),'Copy the record')};
 $('cclear').onclick=function(){boxes.forEach(function(b){b.checked=false;b.closest('li').classList.remove('done')});[].forEach.call(d.querySelectorAll('.blank,#sname,#swhen'),function(i){i.value=''});[].forEach.call(d.querySelectorAll('input[name=dec]'),function(i){i.checked=false});left()};
+})();</script>"""
+
+COMPANY_JS = "<script>(function(){" + COPY_JS + r"""
+var d=document,$=function(i){return d.getElementById(i)},Q=QUIZ,O=[['no','Do not haul or book it'],['nine','Stop: send the papers to Safety and insurance'],['ask','Stop: ask the broker first'],['ok','Normal freight']],i,score,missed,tries=0,order;
+[].forEach.call(d.querySelectorAll('[data-copy]'),function(b){b.onclick=function(){copyText(b,b.parentNode.querySelector('.say').innerText.trim(),'Copy this message')}});
+function el(t,c,x){var e=d.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function say(tone,head,why){var m=el('div','out '+tone);m.setAttribute('role','status');m.appendChild(el('b','',head));m.appendChild(d.createTextNode(why));$('qbody').appendChild(m)}
+function start(){tries++;order=Q.slice();if(tries>1)order.sort(function(){return Math.random()-.5});i=0;score=0;missed=[];ask()}
+function ask(){var b=$('qbody'),q=order[i];b.textContent='';$('qcount').textContent='Load '+(i+1)+' of '+Q.length;b.appendChild(el('p','load',q[0]));
+ var bs=O.map(function(o){var x=el('button','opt',o[1]);x.type='button';x.onclick=function(){var ok=o[0]===q[1];if(ok)score++;else missed.push(Q.indexOf(q)+1);
+  bs.forEach(function(y,k){y.disabled=true;if(O[k][0]===q[1])y.classList.add('is-good');else if(y===x)y.classList.add('is-bad')});say(ok?'good':'bad',ok?'Correct':'Not this one',q[2]);
+  var n=el('button','btn',i+1===Q.length?'See my score':'Next load');n.type='button';n.onclick=function(){i++;i<Q.length?ask():end()};b.appendChild(n);n.focus({preventScroll:true})};b.appendChild(x);return x})}
+// The result goes to the admin page like a stop's drills.
+function end(){if(window.uglReport)window.uglReport('drill',{stop:'hazmat-our-rules',right:score,n:Q.length,missed:missed});$('qbody').textContent='';$('qcount').textContent='Finished';var p=score===Q.length;
+ say(p?'good':'warn',score+' of '+Q.length+' correct',p?'Every call was right.':'Read “Where hazmat hides” and “Real cases” again, then take it again.');var r=el('button','btn','Take it again');r.type='button';r.onclick=start;$('qbody').appendChild(r)}
+start();
 })();</script>"""
 
 GUIDE_JS = "<script>(function(){" + COPY_JS + r"""
