@@ -172,7 +172,7 @@ def company(src, shell, toc_script):
 <div class="card"><h3>Make the call <small id="qcount"></small></h3><div id="qbody"></div></div></section>"""
     page = shell("Our Hazmat Rules", "Hazmat", "What we haul, what we refuse, and where hazmat hides on the paper. Read it after the hazmat guide.",
                  body, chips=["real cases", f"{len(quiz)} practice loads", "!Safety makes the final call"],
-                 script=CSS + toc_script + COMPANY_JS.replace("QUIZ", json.dumps(quiz, ensure_ascii=False).replace("</", "<\\/")), toc=toc)
+                 script=CSS + toc_script + quiz_script("hazmat-our-rules", quiz, CALLS, "Read “Where hazmat hides” and “Real cases” again, then take it again."), toc=toc)
     return page.replace('<main class="page', '<main class="hz page')
 
 
@@ -243,19 +243,29 @@ $('ccopy').onclick=function(){var r=d.querySelector('input[name=dec]:checked');
 $('cclear').onclick=function(){boxes.forEach(function(b){b.checked=false;b.closest('li').classList.remove('done')});[].forEach.call(d.querySelectorAll('.blank,#sname,#swhen'),function(i){i.value=''});[].forEach.call(d.querySelectorAll('input[name=dec]'),function(i){i.checked=false});left()};
 })();</script>"""
 
-COMPANY_JS = "<script>(function(){" + COPY_JS + r"""
-var d=document,$=function(i){return d.getElementById(i)},Q=QUIZ,O=[['no','Do not haul or book it'],['nine','Stop: send the papers to Safety and insurance'],['ask','Stop: ask the broker first'],['ok','Normal freight']],i,score,missed,tries=0,order;
+CALLS = [["no", "Do not haul or book it"], ["nine", "Stop: send the papers to Safety and insurance"], ["ask", "Stop: ask the broker first"], ["ok", "Normal freight"]]
+
+
+def quiz_script(stop, quiz, options, again, unit="Load", following="Next load"):
+    """The practice card: quiz is [[text, right answer, why, own options?]], an option is [answer, label]."""
+    js = lambda x: json.dumps(x, ensure_ascii=False).replace("</", "<\\/")
+    values = {"$QUIZ": quiz, "$OPTIONS": options, "$STOP": stop, "$AGAIN": again, "$UNIT": unit + " ", "$NEXT": following}
+    return re.sub(r"\$(?:QUIZ|OPTIONS|STOP|AGAIN|UNIT|NEXT)\b", lambda m: js(values[m.group(0)]), QUIZ_JS)
+
+
+QUIZ_JS = "<script>(function(){" + COPY_JS + r"""
+var d=document,$=function(i){return d.getElementById(i)},Q=$QUIZ,A=$OPTIONS,i,score,missed,tries=0,order;
 [].forEach.call(d.querySelectorAll('[data-copy]'),function(b){b.onclick=function(){copyText(b,b.parentNode.querySelector('.say').innerText.trim(),'Copy this message')}});
 function el(t,c,x){var e=d.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function say(tone,head,why){var m=el('div','out '+tone);m.setAttribute('role','status');m.appendChild(el('b','',head));m.appendChild(d.createTextNode(why));$('qbody').appendChild(m)}
 function start(){tries++;order=Q.slice();if(tries>1)order.sort(function(){return Math.random()-.5});i=0;score=0;missed=[];ask()}
-function ask(){var b=$('qbody'),q=order[i];b.textContent='';$('qcount').textContent='Load '+(i+1)+' of '+Q.length;b.appendChild(el('p','load',q[0]));
+function ask(){var b=$('qbody'),q=order[i],O=q[3]||A;b.textContent='';$('qcount').textContent=$UNIT+(i+1)+' of '+Q.length;b.appendChild(el('p','load',q[0]));
  var bs=O.map(function(o){var x=el('button','opt',o[1]);x.type='button';x.onclick=function(){var ok=o[0]===q[1];if(ok)score++;else missed.push(Q.indexOf(q)+1);
   bs.forEach(function(y,k){y.disabled=true;if(O[k][0]===q[1])y.classList.add('is-good');else if(y===x)y.classList.add('is-bad')});say(ok?'good':'bad',ok?'Correct':'Not this one',q[2]);
-  var n=el('button','btn',i+1===Q.length?'See my score':'Next load');n.type='button';n.onclick=function(){i++;i<Q.length?ask():end()};b.appendChild(n);n.focus({preventScroll:true})};b.appendChild(x);return x})}
+  var n=el('button','btn',i+1===Q.length?'See my score':$NEXT);n.type='button';n.onclick=function(){i++;i<Q.length?ask():end()};b.appendChild(n);n.focus({preventScroll:true})};b.appendChild(x);return x})}
 // The result goes to the admin page like a stop's drills.
-function end(){if(window.uglReport)window.uglReport('drill',{stop:'hazmat-our-rules',right:score,n:Q.length,missed:missed});$('qbody').textContent='';$('qcount').textContent='Finished';var p=score===Q.length;
- say(p?'good':'warn',score+' of '+Q.length+' correct',p?'Every call was right.':'Read “Where hazmat hides” and “Real cases” again, then take it again.');var r=el('button','btn','Take it again');r.type='button';r.onclick=start;$('qbody').appendChild(r)}
+function end(){if(window.uglReport)window.uglReport('drill',{stop:$STOP,right:score,n:Q.length,missed:missed});$('qbody').textContent='';$('qcount').textContent='Finished';var p=score===Q.length;
+ say(p?'good':'warn',score+' of '+Q.length+' correct',p?'Every call was right.':$AGAIN);var r=el('button','btn','Take it again');r.type='button';r.onclick=start;$('qbody').appendChild(r)}
 start();
 })();</script>"""
 

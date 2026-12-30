@@ -15,6 +15,7 @@ import docx
 from PIL import Image
 from pack import pack
 from road import Road, js_data
+import equipment
 import hazmat
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -847,7 +848,9 @@ def main():
     w("pages/dot-levels.html", page_levels()); w("pages/accident-test.html", page_accident())
     for path, page in hazmat.pages(SRC, shell, TOC_SCRIPT).items():
         w(path, page)
-        if "registration" not in path: extra += page_passages(path[6:-5], "Hazmat guide" if "guide" in path else "Hazmat release checklist", page)
+        if "registration" not in path: extra += page_passages(path[6:-5], {"pages/hazmat-guide.html": "Hazmat guide", "pages/hazmat-our-rules.html": "Our Hazmat Rules", "pages/hazmat-checklist.html": "Hazmat release checklist"}.get(path, "Check a BOL for Hazmat"), page)
+    for id_, (title, page, pictures) in equipment.pages(SRC, shell, TOC_SCRIPT).items():
+        w(f"pages/{id_}.html", page); w(f"media/{id_}.pack", pictures); extra += page_passages(id_, title, page)
     page = page_fix_weight(); w("pages/fix-the-weight.html", page); extra += page_passages("fix-the-weight", "Fix the Weight", page)
     # The road: its pages carry only data; the shared script lives on the public site next to the stylesheets.
     road_js = "".join((ROOT / "tools" / "road" / f"{n}.js").read_text(encoding="utf-8") for n in ("common", "drills", "tools"))
